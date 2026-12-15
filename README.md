@@ -18,6 +18,7 @@
 <p align="center">
   <a href="#overview">Overview</a> &nbsp; | &nbsp;
   <a href="#method">Method</a> &nbsp; | &nbsp;
+  <a href="#datasets">Datasets &amp; splits</a> &nbsp; | &nbsp;
   <a href="#performance">Performance</a> &nbsp; | &nbsp;
   <a href="#requirements">Requirements</a> &nbsp; | &nbsp;
   <a href="#installation">Installation</a> &nbsp; | &nbsp;
@@ -49,14 +50,70 @@ The mathematical analysis characterizes corrective utility, optimality, restrict
 
 ## Datasets
 
-| Dataset | Recording groups | Clips |
-| --- | ---: | ---: |
-| Colon-Bench | 60 | 790 |
-| LDPolypVideo | 160 | 2,437 |
-| PolypGen | 18 | 313 |
-| **Total** | **238** | **3,540** |
+We evaluate AC-NLL and AC-NLL-RA on three public colonoscopy benchmarks. REAL-Colon is the upstream data source for Colon-Bench, not a fourth independent evaluation dataset.
 
-Colon-Bench uses four-fold leave-one-centre-out evaluation. LDPolypVideo and PolypGen use fixed group-disjoint partitions. Annotation endpoints are dataset-specific.
+### Data sources and access
+
+| Dataset | Official data access | Reference / project |
+| --- | --- | --- |
+| Colon-Bench (CB) | [Hugging Face dataset card](https://huggingface.co/datasets/ajhamdi/colon-bench/blob/main/README.md) | [Project page](https://abdullahamdi.com/colon-bench) · [Paper](https://arxiv.org/abs/2603.25645) · [Evaluation repository](https://github.com/ajhamdi/colon-bench-eval) |
+| REAL-Colon (upstream source) | [Figshare dataset](https://doi.org/10.25452/figshare.plus.22202866) | [Scientific Data paper](https://doi.org/10.1038/s41597-024-03359-0) |
+| LDPolypVideo (LD) | [Official repository and download links](https://github.com/dashishi/LDPolypVideo-Benchmark#download) | [MICCAI 2021 paper](https://doi.org/10.1007/978-3-030-87240-3_37) |
+| PolypGen (PG) | [Synapse dataset](https://doi.org/10.7303/syn26376615) | [Scientific Data paper](https://doi.org/10.1038/s41597-023-01981-y) |
+
+For Colon-Bench, use the binary lesion-presence classification configuration (790 clips). The public benchmark distributes this configuration as a single evaluation split; our study defines separate procedure-disjoint training, validation and test partitions. For LDPolypVideo, use the 160 fully annotated videos, retaining its official 60-video test partition. For PolypGen, use the sequential data rather than the still-image collection. Obtain access through the respective providers and follow their licensing, citation and responsible-use requirements. Raw clinical data are not redistributed here.
+
+### Dataset characteristics
+
+| Dataset | Recording groups | Clips | Positive clips (%) | Frame observations |
+| --- | ---: | ---: | ---: | ---: |
+| Colon-Bench | 60 | 790 | 272 (34.4%) | 12,640 |
+| LDPolypVideo | 160 | 2,437 | 2,210 (90.7%) | 38,992 |
+| PolypGen | 18 | 313 | 105 (33.5%) | 5,008 |
+| **Total** | **238** | **3,540** | **2,587** | **56,640** |
+
+Each clip contains 16 ordered RGB observations. Colon-Bench uses deterministic segment-centre sampling and its supplied lesion-presence labels. LDPolypVideo and PolypGen use complete, non-overlapping 16-observation windows from annotated sequences; a clip is positive if any annotated frame contains a polyp. Incomplete or discontinuous windows are excluded according to the dataset-specific preparation protocol.
+
+### Experimental splits
+
+**Recording-group partitions**
+
+| Dataset | Protocol | Training groups | Validation groups | Test groups |
+| --- | --- | ---: | ---: | ---: |
+| Colon-Bench | Four-fold leave-one-centre-out (LOCO) | 39 | 6 | 15 |
+| LDPolypVideo | Fixed video-disjoint split | 80 | 20 | 60 |
+| PolypGen | Fixed linked-group-disjoint split | 11 | 3 | 4 |
+
+**Clip-level partitions**
+
+Counts in parentheses denote positive clips. Colon-Bench entries are means across the four outer folds; they are not fractional individual clips. LDPolypVideo and PolypGen entries are fixed counts.
+
+| Dataset | Training clips | Validation clips | Test clips |
+| --- | ---: | ---: | ---: |
+| Colon-Bench | 512.75 (176.5) | 79.75 (27.5) | 197.5 (68) |
+| LDPolypVideo | 1,205 (1,088) | 301 (272) | 931 (850) |
+| PolypGen | 191 (64) | 53 (18) | 69 (23) |
+
+- **Colon-Bench:** Each outer fold holds out one of four acquisition cohorts (15 procedures) for testing. Of the remaining 45 procedures, 39 are used for training and six for validation. Pooled held-out predictions cover all 790 clips exactly once per fitting seed.
+- **LDPolypVideo:** The official 100-video development set is divided into 80 training and 20 validation videos. The official 60 test videos remain held out. Development partitions are selected from 10,000 seeded candidates.
+- **PolypGen:** Sequential folders sharing recording identifiers, recognizable recording prefixes or identical image hashes are linked into groups. The 18 groups are partitioned by exhaustive search into 11 training, three validation and four test groups.
+- **Reproducibility:** LD and PG partition selection uses seed `20260902` and balances total, positive and negative clip counts relative to the desired split fractions; both classes must be present in every split. Expert fitting seeds are `20260902`, `20260903` and `20260904`. All splits are recording-group-disjoint.
+
+### Cross-dataset evaluation
+
+All six directional transfers are evaluated: CB → LD, CB → PG, LD → CB, LD → PG, PG → CB and PG → LD. Source-only evaluation retains the fitted source predictors. Supervised target calibration uses labelled target validation groups, retaining the source expert checkpoints and base fusion weights. Target test labels are excluded from parameter fitting.
+
+| Target | Calibration groups | Held-out evaluation clips |
+| --- | --- | ---: |
+| Colon-Bench | 6 validation procedures per fold | 790 (pooled across folds) |
+| LDPolypVideo | 20 validation videos | 931 |
+| PolypGen | 3 validation linked groups | 69 |
+
+PolypGen-target evaluations are descriptive because only four independent test groups are available.
+
+### Split manifests and reproducibility
+
+The tables describe the experimental partitions reported in the manuscript. Exact procedure/video/group identifiers, clip manifests and data-preparation scripts are not yet included in this repository. These will be provided with the planned implementation release upon article acceptance. The summary counts alone do not reconstruct the exact split assignments.
 
 ## Performance
 
