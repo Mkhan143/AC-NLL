@@ -39,6 +39,12 @@ The framework is evaluated on clip-level lesion or polyp presence prediction wit
 
 ## Method
 
+<p align="center">
+  <img src="AC-NNL-Final-Arch.png" alt="Overall architecture of AC-NLL" width="100%">
+</p>
+
+<p align="center"><em>Overall architecture of AC-NLL and AC-NLL-RA.</em></p>
+
 | Component | Description |
 | --- | --- |
 | Temporal expert | Frozen DINOv2 visual encoder, temporal Transformer and learned attention pooling. |
